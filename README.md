@@ -20,7 +20,7 @@ The first panel is for the **Cypherpunk Vision Fund** (Kusama multi-asset bounty
 | Curator | Named in the bounty's roster. Reads everything private, drafts questions, opens votes (with a reason) and polls, votes, posts notices, prepares and records payouts. |
 | Observer | Reads everything curators read; can't vote. Added by panel vote. |
 | Curator multisig | Behind the bounty's curator on Kusama/Polkadot. Publishes the **roster** (official panel + curators' app accounts) in the bounty directory on that chain. |
-| Controller / relay | On the devnet: the same multisig copies the roster onto the panel; the relay (a bridge stand-in) may copy it when the old multisig can't. |
+| Controller / relay | On the devnet. The **controller** is the curators' multisig (same signers, so the same account as on Kusama): it copies the roster onto the panel and can override observers and voting rules. The **relay** is an account set at deploy (the deployer on the demo), standing in for the bridge: it can also copy the roster, at any time, and hand its role on or drop it. It's meant for when the multisig changed and the old one can't sign. |
 
 **All curator control goes through bounty governance.** The curator multisig calls `BountyDirectory.setPanel` on the
 bounty's own chain. Every app reads, with plain state reads there, the bounty's current curator, its current proxies

@@ -37,7 +37,7 @@ Contents
 | **Observer** | A community member with read access, added by a panel vote | Read everything curators read, including vote tallies. They can't open votes or vote. |
 | **Curator multisig** | The multisig behind the bounty's curator on Kusama or Polkadot (its proxy) | Publishes the bounty's **roster** on the bounty's chain: which panel is official and who its curators are. |
 | **Controller** | The same multisig, on the devnet | Copies the roster onto the panel, and can override observers and voting rules. |
-| **Relay** | A stand-in account set when the panel is deployed | Copies the roster too, for when the curators' multisig changed and the old one can't. Later replaced by the bridge. |
+| **Relay** | A stand-in for the bridge that can also copy the roster onto the panel; meant for when the old multisig can't. |
 
 **All curator control goes through bounty governance.** The bounty's curator multisig names the panel and the
 curators' app accounts in the **bounty directory**, a small contract on the bounty's own chain
@@ -379,8 +379,9 @@ roster: who may vote, and who votes and private documents are encrypted to.
   Decisions already made stay in place.
 - **When the multisig itself changes** (new signers, or governance appointed new curators), the old multisig no longer
   speaks for the bounty, so the copy also hands control to the new one. If the old multisig cooperates it signs that
-  copy; if it can't or won't, the **relay** signs it instead. The relay can only copy; anyone can check the copy
-  against the roster.
+  copy; if it can't or won't, the **relay** signs it instead. The contract doesn't limit when the relay may copy, so the
+  relay has to be trusted not to misuse it. A wrong copy can't hide, though: every app compares it with the roster
+  and shows **Official · copy out of date**. Besides copying, the relay can only hand its role on or drop it.
 - **On the demo,** the directory runs on the devnet too, so the signers publish the roster and copy it in a single
   multisig approval (both calls in one batch).
 
@@ -442,7 +443,7 @@ A panel is a contract on the devnet for one bounty. To start one:
      --name "<display name>" --controller <multisig SS58> --relay <account> --submit
    ```
    `--pallet` is `bounties` for classic bounties or `multiAssetBounties` for multi-asset ones, and `--network` is
-   `kusama` or `polkadot`. `--relay` is optional: the account that may copy the roster when the multisig changed.
+   `kusama` or `polkadot`. `--relay` is optional: the account that may copy the roster (meant for when the multisig changed). Leave it out for no relay.
 3. The curators publish the roster naming it ([7.1](#71-publishing-the-roster)) and copy it onto the panel
    ([7.2](#72-the-devnet-copy-workaround)). Only then does it appear on the home page as official.
 
