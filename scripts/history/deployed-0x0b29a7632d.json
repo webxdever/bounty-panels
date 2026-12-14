@@ -1,0 +1,13 @@
+{
+  "network": "devnet",
+  "cvfBounty": "0x0b29a7632d3aa8a44af50aae2dd55ebe6e9882e7",
+  "deployer": "0xe4042347ba6c3faadcc723c93e402b294a795ee6",
+  "block": "0x1c0ad8b87e4adb5926611d400e1dbb328d08bf7da60066cf8f5c174302de61f8",
+  "deployedAt": "2026-12-11T20:26:10.694Z",
+  "initialParams": {
+    "passBps": 5001,
+    "quorumBps": 5000,
+    "commitWindow": 10800,
+    "revealWindow": 7200
+  }
+}

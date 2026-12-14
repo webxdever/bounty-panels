@@ -1,0 +1,22 @@
+{
+  "network": "devnet",
+  "deployer": "0xe4042347ba6c3faadcc723c93e402b294a795ee6",
+  "panels": [
+    {
+      "address": "0x124c9347f5c182b0e3b57ba7b0cf8232757025c3",
+      "network": "kusama",
+      "pallet": "multiAssetBounties",
+      "bountyId": 3,
+      "name": "Cypherpunk Vision Fund",
+      "controllerAccount": "0x38c53d48d53111534db4ec0835af821e98984c3db6556c3f5b797de77c418822",
+      "deployedAt": "2026-12-13T11:57:09.002Z",
+      "initialParams": {
+        "passBps": 5001,
+        "quorumBps": 5000,
+        "commitWindow": 10800,
+        "revealWindow": 7200
+      }
+    }
+  ],
+  "registry": "0xa9c47a99f1e00bed616908aba5823cbf025e2cd8"
+}

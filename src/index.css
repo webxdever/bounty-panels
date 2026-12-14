@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --surface-0: #101010;
+  --surface-1: #191919;
+  --surface-2: #232323;
+  --line: #2e2e2e;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --accent: #338ced;        /* single-series data color (dataviz slot 1, dark) */
+  --good: #0aac23;          /* status palette: always paired with icon + label */
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+}
+
+html, body { background: var(--surface-0); color: var(--text-primary); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; }
+.muted { color: var(--text-secondary); }
+.input {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.55rem 0.75rem; color: var(--text-primary); outline: none;
+}
+.input:focus { border-color: var(--accent); }
+.label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }

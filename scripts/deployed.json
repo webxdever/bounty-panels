@@ -1,0 +1,44 @@
+{
+  "network": "devnet",
+  "deployer": "0xe4042347ba6c3faadcc723c93e402b294a795ee6",
+  "panels": [
+    {
+      "address": "0xc8c2c92e33debdeed230a4759bfe9a8f95615a44",
+      "network": "kusama",
+      "pallet": "multiAssetBounties",
+      "bountyId": 3,
+      "name": "Cypherpunk Vision Fund",
+      "controllerAccount": "0x38c53d48d53111534db4ec0835af821e98984c3db6556c3f5b797de77c418822",
+      "relayAccount": "0xf855e0a7834ff84df4ca80a1568aed280f8d6b542bed89d3ba8016e1e6dd0177",
+      "deployedAt": "2026-12-14T12:38:52.975Z",
+      "initialParams": {
+        "passBps": 5001,
+        "quorumBps": 5000,
+        "commitWindow": 604800,
+        "revealWindow": 259200
+      }
+    }
+  ],
+  "previous": [
+    {
+      "registry": "0x2078de989f6869d9109def3f87f4e38d779f814e",
+      "panel": "0xc5c27474b2aab5866ebd965da66e1bdfbe586228",
+      "retired": "2026-12-14",
+      "why": "replaced by the directory roster design"
+    },
+    {
+      "registry": "0xa9c47a99f1e00bed616908aba5823cbf025e2cd8",
+      "panels": [
+        "0x124c9347f5c182b0e3b57ba7b0cf8232757025c3"
+      ]
+    }
+  ],
+  "registry": "0x5ded69dbc23c6d3b6b75e60278b803326df03255",
+  "directory": "0x3c463afcaa0834a701a9c2be4c4edfa5d573413b",
+  "demoAuthority": {
+    "kusama/multiAssetBounties/3": {
+      "curator": "5FzCVsp2WbJ11kvQqkiTHaamzQR36hkEU9kcjc2bPn2nj3Kq",
+      "governance": "5HgKF5VGeDFnXYUwGkpE1yzW5rTAEpkTX1F4p97FibKjMTYT"
+    }
+  }
+}

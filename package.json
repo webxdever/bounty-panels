@@ -1,0 +1,52 @@
+{
+  "name": "cvisionfund01",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:contracts": "cd contracts && forge test",
+    "build:contracts": "cd contracts && forge build --resolc --use-resolc 1.4.0 --skip test --out out-pvm",
+    "deploy:contracts": "bun scripts/deploy.ts",
+    "deploy:site": "bash scripts/deploy-site.sh",
+    "test:endorse": "bun test ./test/endorse.bun.ts"
+  },
+  "dependencies": {
+    "@parity/product-sdk-address": "0.3.1",
+    "@parity/product-sdk-chain-client": "0.13.8",
+    "@parity/product-sdk-cloud-storage": "^0.13.8",
+    "@parity/product-sdk-contracts": "0.11.8",
+    "@parity/product-sdk-crypto": "0.1.1",
+    "@parity/product-sdk-descriptors": "npm:@polkadot-community-foundation/product-sdk-descriptors@0.14.0-pcf.1",
+    "@parity/product-sdk-host": "0.32.0",
+    "@parity/product-sdk-signer": "0.17.8",
+    "@parity/truapi": "0.28.0",
+    "@polkadot-labs/hdkd": "^0.0.13",
+    "@polkadot-labs/hdkd-helpers": "^0.0.13",
+    "@tailwindcss/vite": "^4.2.1",
+    "@tanstack/react-query": "^5.90.21",
+    "polkadot-api": "2.2.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.13.1",
+    "tailwindcss": "^4.2.1",
+    "viem": "^2.46.3",
+    "@noble/hashes": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1"
+  },
+  "overrides": {
+    "@polkadot-api/json-rpc-provider": "0.2.0",
+    "@parity/product-sdk-descriptors": "npm:@polkadot-community-foundation/product-sdk-descriptors@0.14.0-pcf.1",
+    "@parity/truapi": "0.28.0"
+  }
+}

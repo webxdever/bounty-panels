@@ -1,0 +1,13 @@
+node_modules
+dist
+contracts/out
+contracts/cache
+.env*
+!.env.example
+contracts/out-pvm
+scripts/demo/accounts.json
+scripts/demo/seed.log
+
+tsconfig.tsbuildinfo
+.claude/settings.local.json
+.DS_Store

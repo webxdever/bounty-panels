@@ -1,0 +1,30 @@
+{
+  "done": [
+    "fund",
+    "map",
+    "keys",
+    "roles",
+    "gov-observer",
+    "submit",
+    "start-reviews",
+    "decisions",
+    "withdraw",
+    "milestones",
+    "notes",
+    "qa",
+    "handover",
+    "open-ballots"
+  ],
+  "apps": {
+    "zkvote": 1,
+    "mixnet": 2,
+    "msgsdk": 3,
+    "payroll": 4,
+    "anoncreds": 5,
+    "xcmonion": 6,
+    "forum": 7,
+    "stealth": 8,
+    "workshops": 9,
+    "analytics": 10
+  }
+}
