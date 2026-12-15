@@ -49,6 +49,7 @@ rules, polls and applications.
 in the app is planned, see [section 9](#9-starting-a-panel-for-another-bounty)), but the dashboard lists only the one
 the bounty's curators name in the directory. Every other panel is reachable only by direct link, with a banner saying
 it isn't the bounty's official panel.
+A bounty has at most one official panel at a time; naming a new one replaces the old.
 
 ---
 
@@ -105,7 +106,7 @@ there and paste the backup under **Use your encryption key here**.
 
 ### Every step the panel takes is a vote
 
-The panel never moves an application by one person's decision. Each move is a ballot that curators vote on
+The panel never moves an application by one person's decision. Each move is a vote (a *ballot* in the app) that curators decide
 privately (see [section 10](#10-how-voting-works)):
 
 | Vote | Opened when | If it passes | If it fails |
@@ -487,7 +488,8 @@ You can't see private applicant details, questions and answers, or how anyone vo
 
 ## 9. Starting a panel for another bounty
 
-A panel is a contract on the devnet for one bounty. To start one:
+A panel is a contract on the devnet for one bounty. A bounty can have several panels in theory, since anyone can deploy
+one, but only one is official at a time: the one its curators name in the roster. To start one:
 
 1. The bounty's curators agree on the controller: their multisig account (same signatories and threshold as on Kusama
    or Polkadot).
@@ -519,15 +521,19 @@ Until then, use the deploy script above.
 
 ## 10. How voting works
 
-Votes use **commit–reveal** with private outcomes, after CoReVo:
+Every vote (a *ballot* in the app: one vote on one decision) runs in three steps, called **commit, reveal and attest**,
+after the CoReVo design. The app names them *Voting (sealed)*, *Opening votes* and *Confirming result*.
 
-- **Sealing:** when a ballot opens, the proposer's app creates a secret and seals it to every curator's and observer's
-  key. The secret never goes on chain.
-- **Commit:** each curator commits a hash of their vote, a one-time salt and that secret. Outsiders can't read it.
-- **Reveal:** each curator publishes only the one-time salt. Panel members, who hold the secret, can now count the votes;
-  outsiders still can't.
-- **Confirm:** each curator's app counts the votes and confirms the result. The contract enacts it once more than half of
-  the curators agree. After the confirm window, the larger side wins; ties and silence fail.
+- **Opening the vote:** the curator who opens it writes the reason. Their app creates a secret for this vote and seals a
+  copy to every curator's and observer's key. The sealed copies go on chain; the secret itself is never readable there.
+- **Commit (Voting, sealed):** each curator publishes a hash of their vote, a one-time salt and the secret. Nobody can
+  read it, not even other curators, and you can change it until voting ends. This stops anyone copying or reacting to
+  others' votes.
+- **Reveal (Opening votes):** each curator publishes only their one-time salt, never the vote. Panel members, who hold
+  the secret, can now work out every vote by checking which answer matches each hash; outsiders still can't.
+- **Attest (Confirming result):** each curator's app counts the votes and confirms the outcome. The contract never learns
+  the votes, so it can't count; it enacts the outcome once more than half of the curators confirm the same one. After the
+  confirm window, the larger side wins; ties and silence fail.
 - **Pass rule:** more than 50% Yes of Yes+No (50.01%), with at least 50% of curators having opened their votes. Both
   numbers and both windows can be changed by a **change voting rules** vote (windows from 5 minutes to 30 days).
 - **Early ends:** each step ends as soon as everyone has acted, so generous windows (7 days to vote, 3 to open) don't
@@ -594,7 +600,8 @@ stored encrypted on Polkadot's Bulletin chain.
 | **Poll** | A panel-only sealed vote with up to 10 options that changes nothing on chain. |
 | **Notice** | A public post by a curator on the panel: a report, call for proposals or update. |
 | **App account** | Your account inside this app, given by the Polkadot App. It differs from your main address. |
-| **Ballot** | One vote on one decision. |
+| **Ballot** | One vote on one decision; the app and contract call each vote a ballot. |
+| **Commit, reveal, attest** | The three steps of every vote: lock in a sealed vote, open it to the panel, confirm the result. |
 | **Seat request** | A request, with a note, from someone who wants to be added to the roster; it also publishes their encryption key. |
 | **Shared detail** | A name, country or team the applicant chose to make public. Public forever. |
 | **Encryption key** | The key the app uses to keep private material readable only by the intended people. |

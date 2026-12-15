@@ -36,7 +36,7 @@ the copy step goes away ([user guide 7.2](docs/USER_GUIDE.md#72-the-devnet-copy-
 
 **The application process:**
 Applied → Under review ⇄ Questions sent to applicant → Curators voting → Accepted → milestones (submit → vote → paid) →
-Completed, or Rejected / Withdrawn. Every move the panel makes is a private commit–reveal vote. Panel and rule changes
+Completed, or Rejected / Withdrawn. Every move the panel makes is a private vote (commit, reveal, attest). Panel and rule changes
 need a written reason. Votes end early once everyone has acted, so the windows are generous (7 days to vote, 3 to open).
 Applicants can message the panel at any stage. The full process is in the [user guide, section 3](docs/USER_GUIDE.md#3-the-application-process).
 
@@ -80,23 +80,34 @@ transactions fail for lack of funds, send them devnet PAS.
 ## How it's built
 
 - **Contracts** (Solidity, compiled to PolkaVM with resolc, on pallet-revive):
-  - `BountyPanel.sol`: one per bounty. It holds:
+  - `BountyPanel.sol`: one contract per panel. Anyone can deploy a panel for a bounty, so a bounty can have several in
+    theory, but only one is **official** at a time: the one its curators name in the directory. The dashboard lists
+    only that one. Each panel holds:
     - **Applications:** stages and milestones, the encrypted private parts, and the Q&A pointers.
-    - **Ballots:** commit–reveal–attest, with reasons; panel-only polls with up to 10 options.
+    - **Votes** (called *ballots* in the contract and the app: one ballot = one vote on one decision): private
+      three-step voting (commit, reveal, attest, explained below), each with a reason; panel-only polls with up to 10
+      options.
     - **Panel:** the copy of the roster (`setPanel`, by the controller or the relay), observers, seat requests, notices, and history grants for newcomers.
-  - `BountyDirectory.sol`: on the bounty's chain; the curator multisig's roster for each bounty.
+  - `BountyDirectory.sol`: on the bounty's chain; the curator multisig's roster for each bounty, which names its one
+    official panel.
   - `BountyRegistry.sol`: the list of panels the home page shows.
 - **App** (React + Vite + `@parity/product-sdk`):
   - **Accounts:** host login, signing, and encryption-key derivation in the Polkadot App.
   - **Chain reads:** devnet reads over eth-rpc.
   - **Bounty data:** read live from Kusama and Polkadot Asset Hub with polkadot-api, plus Subsquare (titles, payment history) and CoinGecko (prices).
   - **Encrypted documents:** stored on Bulletin.
-- **Voting** follows CoReVo:
-  1. A per-ballot secret is sealed to each panel member's X25519 key.
-  2. Votes are committed as hashes, and only one-time salts are revealed.
-  3. Each member's app tallies privately, and the contract enacts the outcome once a majority of curators confirm it.
+- **Voting** is private commit–reveal–attest, after CoReVo. When a curator opens a vote, their app creates a secret for
+  it and seals a copy to each panel member's X25519 key; only panel members can unseal it. Then:
+  1. **Commit** (app: *Voting, sealed*): each curator publishes a hash of their vote, a one-time salt and the secret.
+     Nobody can read it yet, and they can change it until voting ends.
+  2. **Reveal** (*Opening votes*): each curator publishes their one-time salt, not their vote. Panel members, who hold
+     the secret, can now work out every vote; outsiders still can't.
+  3. **Attest** (*Confirming result*): each member's app counts the votes and submits the outcome. The contract can't
+     count, because it never learns the votes; it enacts the outcome once more than half of the curators confirm the same one.
 
-  Outsiders only ever see the outcome. Details are in the [user guide, section 10](docs/USER_GUIDE.md#10-how-voting-works).
+  Each step closes early once everyone has acted (windows: 7 days, 3 and 3 at most). Outsiders, applicants included,
+  only ever see the outcome and the opener's reason, never who voted how. A misreported result can be exposed by any
+  curator publishing the vote's secret. Details are in the [user guide, section 10](docs/USER_GUIDE.md#10-how-voting-works).
 - **Payout assistant:** it builds the Kusama/Polkadot `fund_child_bounty` and `award_bounty` calls (wrapped for the
   curator's proxy and dry-run on chain) for the multisig to sign in Multix. A tag in the child-bounty title links the
   payment back to its milestone. The app never holds or moves funds.
