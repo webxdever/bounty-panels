@@ -65,6 +65,8 @@ export type PanelNote = { type: 'draft'; text: string }
 export type PollDoc = { type: 'poll'; question: string; options: string[] }
 /** An applicant's message to the panel (any stage). */
 export type MessageDoc = { type: 'message'; text: string }
+/** Private evidence for one milestone submission, from the applicant to the panel. */
+export type EvidenceDoc = { type: 'evidence'; milestone: number; round: number; text: string }
 export type QuestionsDoc = { type: 'questions'; intro?: string; questions: string[] }
 export type AnswersDoc = { type: 'answers'; answers: { q: string; a: string }[]; note?: string }
 export type PrivateInfo = { name: string; contact: string; country?: string; team?: string; notes?: string; /** older applications kept it private */ payoutAddress?: string }

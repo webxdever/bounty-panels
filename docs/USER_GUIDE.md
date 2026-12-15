@@ -31,13 +31,13 @@ Contents
 
 | Role | Who they are | What they can do in the app |
 |---|---|---|
-| **Public** | Anyone | See every bounty, every application (without applicant names), its stage and milestones, vote outcomes, the reason given for each vote, and the bounty's funds and payments. |
-| **Applicant** | Someone asking the bounty for funding | Apply, message the panel at any time, answer the panel's questions, withdraw, and report milestones as done. |
+| **Public** | Anyone | See every bounty, every application (without applicant names, unless the applicant shared them), its stage and milestones, vote outcomes, the reason given for each vote, and the bounty's funds and payments. |
+| **Applicant** | Someone asking the bounty for funding | Apply, message the panel at any time, answer the panel's questions, choose to make their name, country or team public, withdraw, and report milestones as done. |
 | **Curator** | A person named in the bounty's roster (usually a signer of the curator multisig) | Read everything private, draft questions, open votes and polls, vote, post notices, record payouts, prepare payout transactions. |
 | **Observer** | A community member with read access, added by a panel vote | Read everything curators read, including vote tallies. They can't open votes or vote. |
 | **Curator multisig** | The multisig behind the bounty's curator on Kusama or Polkadot (its proxy) | Publishes the bounty's **roster** on the bounty's chain: which panel is official and who its curators are. |
 | **Controller** | The same multisig, on the devnet | Copies the roster onto the panel, and can override observers and voting rules. |
-| **Relay** | A stand-in for the bridge that can also copy the roster onto the panel; meant for when the old multisig can't. |
+| **Relay** | An account set when the panel is deployed (the deployer on the demo), standing in for the bridge | Copies the roster onto the panel, at any time; meant for when the old multisig can't sign. It can also hand its role on or drop it, and nothing else. |
 
 **All curator control goes through bounty governance.** The bounty's curator multisig names the panel and the
 curators' app accounts in the **bounty directory**, a small contract on the bounty's own chain
@@ -45,9 +45,10 @@ curators' app accounts in the **bounty directory**, a small contract on the boun
 so it controls the curators too. The panel itself can't add or remove curators; it votes on observers, its voting
 rules, polls and applications.
 
-**Official panels.** Anyone can create a panel for a bounty, but the dashboard lists only the one the bounty's
-curators name in the directory. Every other panel is reachable only by direct link, with a banner saying it isn't
-the bounty's official panel.
+**Official panels.** Anyone can deploy a panel for a bounty (today with a deploy script; a **Create a panel** button
+in the app is planned, see [section 9](#9-starting-a-panel-for-another-bounty)), but the dashboard lists only the one
+the bounty's curators name in the directory. Every other panel is reachable only by direct link, with a banner saying
+it isn't the bounty's official panel.
 
 ---
 
@@ -57,16 +58,19 @@ the bounty's official panel.
 2. Tap **Sign in** (top right). The app gets its own account for you, called your **app account**. It differs from your main Polkadot address.
 3. To see your app account, tap the address button at the top right. The `0x…` **Address** is what you give others,
    for example when asking for a seat on a panel. **Copy** puts it on your clipboard.
-4. The home page lists **every bounty** on Kusama and Polkadot. Filter by network or by "With a panel", and tap a
-   bounty that has an official panel to open it.
+4. The home page opens on **Official panels**: bounties whose curators named a panel here. Tap one to open it.
+   **All bounties**, **Kusama** and **Polkadot** list the other approved bounties too. Bounties only proposed to
+   governance so far aren't listed.
 
 Inside a panel the top bar has: **Dashboard** (all applications), **Funds** (the bounty's money), **Apply**,
 **My applications** (when you have some), **Governance** and, for panel members, **Curator workspace**.
 
 **Your encryption key.** Private material (applicant details, questions, answers, vote tallies) is encrypted. When you
-first apply, request a seat, or join a panel, the app gets an encryption key for you from the Polkadot App and asks
-you to publish its public half on chain. That's one signature. If the Polkadot App can't provide a key, the app
-creates one and keeps it in the Polkadot App's storage on that phone. Then use **Show key backup** and save the backup.
+first apply, request a seat, or join a panel, the app gets an encryption key for you from your wallet and asks
+you to publish its public half on chain. That's one signature. If your wallet can't provide a key (for example in a
+browser at dev-dot.li), the app creates one and stores it only where you opened the app: the Polkadot App on that
+phone, or that browser. Then use **Show key backup** and save the backup. To use the panel somewhere else, open it
+there and paste the backup under **Use your encryption key here**.
 
 ---
 
@@ -135,7 +139,8 @@ questions (a vote), so every message to the applicant speaks for the whole panel
 
 Each application has 1 to 12 milestones, each with a title, deliverable, due date and an amount in USD.
 
-1. When a milestone is done, the applicant **submits** it with a note and links.
+1. When a milestone is done, the applicant **submits** it: a public note and links, plus optional private evidence for
+   the panel ([4.6](#46-reporting-a-milestone-as-done)).
 2. A curator opens an **approve milestone** vote.
 3. If it passes, the milestone is **approved, awaiting payout**. The curator multisig pays it from the bounty on
    Kusama or Polkadot as a **child bounty**. The app helps prepare that transaction (see [5.6](#56-paying-a-milestone)).
@@ -183,8 +188,15 @@ Open the panel and tap **Apply**. The form has two parts.
 | Team members | Names and roles. |
 | Anything else | Notes for the panel only. |
 
+**Sharing details publicly (optional).** Under your name, country and team members there's a **Show … publicly**
+switch. Everything is private by default. A detail you share appears on the public dashboard ("by …") and on your
+application page under **Shared publicly by the applicant**. It is **public forever**: it's stored openly on chain,
+and it can't be made private again. Think twice about your country: it can put you at risk under some governments or
+sanctions rules. Contact can't be shared; use the public **Links** field instead. Curators see everything either way,
+so sharing doesn't change how your application is reviewed.
+
 Tap **Submit**. The Polkadot App asks you to sign, and the first time also to publish your encryption key.
-Your application then appears on the public dashboard as **Applied**, without your name.
+Your application then appears on the public dashboard as **Applied**, without your name unless you shared it.
 
 ### 4.3 Following your application
 
@@ -201,6 +213,13 @@ named person.
 2. To ask the panel something yourself, at any stage, tap **Message the panel**, write it and send it. It's encrypted
    to you and the panel, and it doesn't change your application's stage.
 
+### 4.4a Sharing a detail after submitting
+
+On your application page, tap **Make a detail public…**, pick your name, country or team members (only ones you haven't
+shared yet), check the text, tick **I understand this is public forever**, and tap **Make it public**. It's posted as a
+short public note on your application (about 80 characters at most) and shows in the proposal right away. A later
+note for the same detail replaces the earlier one on display, but the earlier one stays on chain.
+
 ### 4.5 Withdrawing
 
 On your application page, tap **Withdraw application**. You can do this any time before the final decision. Any open
@@ -208,9 +227,19 @@ vote on it is cancelled.
 
 ### 4.6 Reporting a milestone as done
 
-After acceptance, each milestone has a **Submit** box. Describe what you delivered and add links, then submit. The panel
-votes on it. You'll see **Approved, awaiting payout** and then **Paid**, or **Changes requested** if they want more. In
-that case submit again.
+After acceptance, each milestone has **Submit this milestone**. The form has three parts:
+
+| Field | Who sees it | Notes |
+|---|---|---|
+| What you delivered | Everyone | What is done, how the panel can check it, and anything left open. |
+| Links | Everyone | One per line, each starting with `https://`: release, repository, report, demo. |
+| Private evidence for the panel | You and the panel | Optional: access to unreleased code, test credentials, draft audit results. Encrypted and stored on Bulletin. |
+
+The public part (note and links together) is stored openly on chain, at most 600 bytes; the form counts them. Put longer
+material in a linked document or in the private evidence. With private evidence, submitting takes two signatures.
+
+The panel votes on it. You'll see **Approved, awaiting payout** and then **Paid**, or **Changes requested** if they want
+more. In that case submit again; each round stays on record. Due dates can't be moved yet.
 
 ---
 
@@ -226,11 +255,20 @@ Curators are named by the bounty's **curator multisig** in the roster on the bou
 4. The multisig adds every pending request to its next **roster** and copies it onto the panel
    ([7.1](#71-publishing-the-roster)). Once you're on the panel, the **Curator workspace** opens for you.
 
+New curators can't read material from before they joined until a member shares it with them
+([5.8](#58-sharing-history-with-a-new-curator)).
+
+**Trying the demo.** On the Cypherpunk Vision Fund demo the curator multisig is made of throwaway demo accounts run by
+the app's maintainer. To join and try it, request a seat as above and tell the maintainer; they add pending requests to
+the roster in one go. Each vote then waits for you too, so a vote only closes early once every curator, you included,
+has voted and opened their vote. If you get a "not enough funds" error when signing, ask the maintainer for devnet tokens.
+
 ### 5.2 The Curator workspace
 
 - **Needs you:** the inbox, sorted by urgency:
   - votes waiting for your vote, for you to open your vote, or for you to confirm the result, each with a countdown
-  - applicants who answered your questions, or sent the panel a message
+  - applicants who answered your questions, or sent the panel a message (an applicant making a detail public doesn't
+    count as a message; it shows in the application's thread and proposal)
   - milestones submitted for review, due within 7 days, or overdue
   - approved milestones waiting for payout
   - failed or unlinked payments on the bounty's chain
@@ -276,10 +314,26 @@ once everyone has voted and opened their vote (or when its windows end), and any
 
 On an application's page in the Curator workspace, under **Questions for the applicant**:
 
-1. Add **draft questions** at any time. Drafts are private to the panel, and no author is stored.
+1. Add **draft questions** at any time. Drafts are encrypted to the panel. The app doesn't show who wrote a draft,
+   though the account that posted it is visible to anyone reading the chain directly.
 2. When there are enough, pick the drafts to send, add an optional intro, and tap to open a **send questions** vote. The
-   bundle is encrypted to the panel and the applicant and stored on Bulletin.
-3. If the vote passes, the applicant sees the questions. Their answers appear under **Q&A with the applicant**, and the inbox tells you.
+   app turns them into one question document, encrypted to the panel and the applicant, and stores it on Bulletin.
+   This vote has no public reason, since the questions are private.
+3. If the vote passes, the application moves to *Questions sent to applicant* and the applicant sees the questions
+   from "the curator panel", never from a named curator. If it fails, nothing is sent and the drafts stay, so you can
+   edit and bundle them again.
+4. The applicant's answers appear under **Messages with the applicant** (with their messages and any private milestone
+   evidence), the application returns to *Under review*, and the
+   inbox tells you.
+
+Drafts aren't marked as sent yet, so the list keeps every draft; tick only the new ones for the next bundle.
+
+Applicants can also message the panel at any stage (see [4.4](#44-answering-questions-and-messaging-the-panel)). The
+panel's only way to reply is the next question bundle, so everything the applicant hears speaks for the whole panel.
+
+**Details the applicant made public.** If an applicant shared their name, country or team, the proposal shows them in
+a **Shared publicly by the applicant** box, and the dashboard card shows "by …". You see the full private details
+either way.
 
 ### 5.6 Paying a milestone
 
@@ -412,10 +466,10 @@ The panel changes observers and rules by vote too; the controller's direct actio
 
 Without signing in you can see:
 
-- **Home:** every bounty on Kusama and Polkadot, its value, status and curator, and its official panel if its curators
-  named one.
+- **Home:** bounties with an official panel first (the default view); **All bounties** adds every other approved
+  bounty on Kusama and Polkadot, with its value, status and curator.
 - **Dashboard:** every application's title, summary, category, amount, stage and progress, plus a milestone timeline
-  showing what's on track, due soon or overdue. Applicant names are never shown.
+  showing what's on track, due soon or overdue. Applicant names are shown only if the applicant chose to share them.
 - **Notices:** transparency reports and other updates from the curators.
 - **How long the panel takes:** medians for starting a review, answering applicants, deciding, reviewing milestones and
   paying them, measured from the on-chain history, and what is waiting on the panel right now and for how long. There
@@ -452,6 +506,15 @@ Polkadot bounties it is deployed once per chain, from the same contract.
 
 The payout assistant works for multi-asset bounties. Classic bounties are shown read-only.
 
+**Planned: creating a panel in the app.** Once the bounty directory is deployed on Kusama and Polkadot Asset Hub, any
+bounty without an official panel gets a **Create a panel** button:
+1. a panel factory on the devnet deploys the panel in one transaction and lists it in the registry, still hidden
+2. the controller is filled in from the bounty's curator proxies on its chain
+3. the new panel's Governance page walks the curators through publishing the roster and copying it
+4. only then does it appear on the dashboard
+
+Until then, use the deploy script above.
+
 ---
 
 ## 10. How voting works
@@ -481,11 +544,13 @@ misreport by revealing the secret.
 |---|---|
 | Application title, summary, category, amount, public proposal, milestones | Everyone |
 | Payout address | Everyone |
-| Applicant name, contact, country of residence, team members, private notes | Panel (curators and observers) |
-| Draft questions | Panel |
-| Questions sent, answers and the applicant's messages | Panel and that applicant |
+| Applicant name, contact, country of residence, team members, private notes | Panel (curators and observers). Name, country and team members become public, permanently, if the applicant chooses to share them. |
+| Draft questions | Panel. The account that posted a draft is visible on chain; the app doesn't show it. |
+| Questions sent, answers and the applicant's messages | Panel and that applicant. Which curator wrote a question is never shown to the applicant. |
 | Polls: question, options, result | Panel only. That a poll happened is public. |
 | The bounty's roster (panel and curators' app accounts) | Everyone (on the bounty's chain) |
+| Seat requests and their notes | Everyone |
+| Notices | Everyone |
 | Who opened a vote | Anyone reading the chain directly. The app doesn't show it to applicants. |
 | The reason for a vote | Everyone |
 | How each curator voted, and the tally | Panel only. Never public. |
@@ -509,6 +574,8 @@ stored encrypted on Polkadot's Bulletin chain.
   answer documents may become unreadable.
 - **Newcomers** need history shared with them ([5.8](#58-sharing-history-with-a-new-curator)) to read material from before they joined.
 - **Keys kept in the Polkadot App** (when the wallet can't provide one) live on that phone. Save the backup.
+- **Draft questions aren't marked as sent,** so the drafts list keeps growing.
+- **No Create a panel button yet:** new panels are deployed with a script ([section 9](#9-starting-a-panel-for-another-bounty)).
 - **KYC and screening** are not part of the process yet.
 
 ---
@@ -523,11 +590,13 @@ stored encrypted on Polkadot's Bulletin chain.
 | **Roster** | The bounty's entry in the bounty directory: the official panel and its curators' app accounts. |
 | **Bounty directory** | A small contract on the bounty's chain where the curators' multisig publishes the roster. |
 | **Controller** | The curators' multisig on the devnet; copies the roster onto the panel. |
-| **Relay** | A stand-in for the bridge that may also copy the roster, when the old multisig can't. |
+| **Relay** | An account standing in for the bridge that may also copy the roster, at any time; meant for when the old multisig can't sign. |
 | **Poll** | A panel-only sealed vote with up to 10 options that changes nothing on chain. |
 | **Notice** | A public post by a curator on the panel: a report, call for proposals or update. |
 | **App account** | Your account inside this app, given by the Polkadot App. It differs from your main address. |
 | **Ballot** | One vote on one decision. |
+| **Seat request** | A request, with a note, from someone who wants to be added to the roster; it also publishes their encryption key. |
+| **Shared detail** | A name, country or team the applicant chose to make public. Public forever. |
 | **Encryption key** | The key the app uses to keep private material readable only by the intended people. |
 | **Bulletin** | Polkadot's storage chain, used for encrypted documents. |
 | **Multix** | A multisig tool the curators use to approve transactions together. |

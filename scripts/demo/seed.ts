@@ -23,6 +23,7 @@
  * app; then the ballots that wait on you open.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { encodeDisclosure } from '../../src/lib/disclose'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { createClient, type PolkadotSigner } from 'polkadot-api'
@@ -39,6 +40,7 @@ import { createPublicClient, http, encodeFunctionData, decodeErrorResult, hexToB
 import { panelAbi as abi, directoryAbi } from '../../src/lib/abi'
 import type { Abi } from 'viem'
 import { multisigAccount, bytesToSs58, sortedOthers, accountBytes } from '../../src/lib/multisig'
+import { h160OfAccount } from '../../src/lib/endorse'
 import { seal, sealCommonSalt, newCommonSalt, oneTimeSalt, commitment, tally, openCommonSalt, type KeyPair } from '../../src/lib/crypto'
 
 // ── config ──
@@ -557,6 +559,12 @@ const steps: [string, () => Promise<void>][] = [
     const cid = await upload(seal({ type: 'message', text: 'Quick update while you review: we published a security review of the stealth derivation (example.org/stealth-audit). Happy to answer anything before you decide.' }, { ...p.keys, [A.app8.h160]: pub(A.app8) }))
     await call(A.app8, 'messagePanel', [state.apps.stealth, cid])
   }],
+  ['applicant-shares', async () => {
+    // two applicants make details public after submitting (lib/disclose.ts): permanent, on chain
+    await call(A.app8, 'messagePanel', [state.apps.stealth, encodeDisclosure('name', 'Team Umbra')])
+    await call(A.app1, 'messagePanel', [state.apps.workshops, encodeDisclosure('country', 'Portugal')])
+    await call(A.app1, 'messagePanel', [state.apps.workshops, encodeDisclosure('name', 'Rita M.')])
+  }],
   ['you-join', async () => {
     const seats = await view<any[]>('seatRequests')
     const asked = seats.some((r) => r.who.toLowerCase() === ME)
@@ -571,8 +579,37 @@ const steps: [string, () => Promise<void>][] = [
   }],
 ]
 
+/**
+ * `--add-testers`: seat every pending seat request whose encryption key is published, by having the current
+ * controller (multisig C) publish the roster and copy it, as in the `you-join` step. Lists only, unless `--submit`.
+ */
+async function addTesters() {
+  const [seats, curators, controller] = await Promise.all([
+    view<{ who: `0x${string}`; at: bigint; note: string }[]>('seatRequests'),
+    view<`0x${string}`[]>('curators'),
+    view<`0x${string}`>('controller'),
+  ])
+  const have = new Set(curators.map((c) => c.toLowerCase()))
+  const pending = seats.filter((r) => !have.has(r.who.toLowerCase()))
+  const ready: `0x${string}`[] = []
+  for (const r of pending) {
+    const key = await view<string>('encKey', [r.who])
+    const ok = !/^0x0+$/.test(key)
+    console.log(`${ok ? '+' : '·'} ${r.who}  "${r.note}"${ok ? '' : '  (no encryption key yet: skipped)'}`)
+    if (ok) ready.push(r.who.toLowerCase() as `0x${string}`)
+  }
+  if (!ready.length) { console.log('no seat requests to add'); return }
+  if (controller.toLowerCase() !== h160OfAccount(M3.ss58).toLowerCase()) console.log(`note: the panel's controller is ${controller}, not ${M3.name}; the copy will fail unless ${M3.name} is still in control`)
+  const next = [...curators.map((c) => c.toLowerCase() as `0x${string}`), ...ready]
+  console.log(`roster: ${curators.length} → ${next.length} curators`)
+  if (!process.argv.includes('--submit')) { console.log('dry run: add --submit to publish the roster and copy it'); return }
+  await rosterAndCopy(M3, [A.dee, A.cleo], next)
+  console.log(`added ${ready.length} curator${ready.length === 1 ? '' : 's'}`)
+}
+
 async function main() {
   if (process.argv.includes('--status')) { for (const [n] of steps) console.log(state.done.includes(n) ? '✓' : '·', n); return }
+  if (process.argv.includes('--add-testers')) return addTesters()
   console.log(`panel ${CONTRACT}; controllers ${M1.name} ${M1.ss58} → ${M2.name} ${M2.ss58} → ${M3.name} ${M3.ss58}`)
   for (const [name, fn] of steps) {
     if (state.done.includes(name)) continue

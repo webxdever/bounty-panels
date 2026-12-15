@@ -5,7 +5,10 @@ import { Link } from '../components/links'
 import { useQueryClient } from '@tanstack/react-query'
 import { useApplication, useMilestones, useHistory, useMessages, useWrite, useRole, fmtUsd, fmtDate } from '../lib/bounty'
 import { useAccount } from '../lib/signer'
-import { fetchPanelKeys, uploadSealed, fetchSealed, openHex, type QuestionsDoc, type PrivateInfo, type MessageDoc } from '../lib/panel'
+import { encodeDisclosure, disclosureFits, disclosureBytes, MAX_DISCLOSURE_BYTES, sharedOf, SHARED_FIELDS, SHARED_LABEL, type SharedField } from '../lib/disclose'
+import { parseBody } from '../components/appParts'
+import { fetchPanelKeys, uploadSealed, fetchSealed, openHex, type QuestionsDoc, type PrivateInfo, type MessageDoc, type EvidenceDoc } from '../lib/panel'
+import { encodeSubmission, submissionBytes, submissionFits, parseLinks, badLinks, MAX_SUBMISSION_BYTES } from '../lib/submission'
 import { pubKeyHex } from '../lib/crypto'
 import { ProposalDetails, MilestoneList, HistoryList, Thread } from '../components/appParts'
 import { KeySetup, useMyKey } from '../components/KeySetup'
@@ -46,7 +49,7 @@ export default function ApplicationPage() {
       </div>
       <Card>
         <h2 className="mb-3 font-semibold">Milestones</h2>
-        <MilestoneList milestones={ms.data ?? []} actions={isApplicant ? (m, i) => <SubmitMilestone id={id} index={i} status={m.status} accepted={a.stage === 'Accepted'} /> : undefined} />
+        <MilestoneList milestones={ms.data ?? []} actions={isApplicant ? (m, i) => <SubmitMilestone id={id} index={i} status={m.status} accepted={a.stage === 'Accepted'} round={m.round} /> : undefined} />
       </Card>
     </div>
   )
@@ -95,11 +98,12 @@ function ApplicantPanel({ id }: { id: number }) {
         )}
       </div>
       <div className="mt-3"><KeySetup reason="The curators' questions and your private details are encrypted to this key." /></div>
-      {priv && <p className="mt-3 text-sm muted">Private details (only you and the panel can read): {priv.name} · {priv.contact}{priv.team ? ` · ${priv.team}` : ''}</p>}
+      {priv && <p className="mt-3 text-sm muted">Your private details (you and the panel; anything you shared publicly is listed in the proposal): {priv.name} · {priv.contact}{priv.team ? ` · ${priv.team}` : ''}</p>}
 
       <h3 className="mb-2 mt-5 text-sm font-semibold">Messages with the panel</h3>
       <Thread messages={msgs} />
       {ready && <MessagePanel id={id} />}
+      {priv && <MakePublic id={id} priv={priv} body={app.body} msgs={msgs} />}
 
       {app.stage === 'Clarification' && ready && (
         <div className="mt-4 rounded-xl bg-[var(--surface-2)] p-4">
@@ -122,6 +126,54 @@ function ApplicantPanel({ id }: { id: number }) {
       )}
       <ErrorText error={err} />
     </Card>
+  )
+}
+
+/** Share a private detail publicly, after submitting. Posted as a short applicant message holding the detail
+ *  itself (see lib/disclose.ts), so it stays on chain with the application. Permanent. */
+function MakePublic({ id, priv, body, msgs }: { id: number; priv: PrivateInfo; body: string; msgs: { fromPanel: boolean; at: number; cid: string }[] }) {
+  const w = useWrite()
+  const qc = useQueryClient()
+  const shared = sharedOf(parseBody(body).shared, msgs)
+  const left = SHARED_FIELDS.filter((f) => !shared.some((x) => x.field === f))
+  const fromPriv: Record<SharedField, string> = { name: priv.name ?? '', country: priv.country ?? '', team: priv.team ?? '' }
+  const [open, setOpen] = useState(false)
+  const [field, setField] = useState<SharedField>(left[0] ?? 'name')
+  const [value, setValue] = useState(fromPriv[left[0] ?? 'name'])
+  const [sure, setSure] = useState(false)
+  const [err, setErr] = useState<unknown>(null)
+  if (!left.length) return null
+  const pick = (f: SharedField) => { setField(f); setValue(fromPriv[f]); setSure(false) }
+  const send = async () => {
+    setErr(null)
+    try {
+      await w.mutateAsync({ fn: 'messagePanel', args: [id, encodeDisclosure(field, value)] })
+      setOpen(false); setSure(false)
+      await qc.invalidateQueries()
+    } catch (e) { setErr(e) }
+  }
+  if (!open) return <div className="mt-2"><Button kind="ghost" onClick={() => { pick(left[0]!); setOpen(true) }}>Make a detail public…</Button></div>
+  const bytes = disclosureBytes(field, value)
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-[var(--surface-2)] p-4">
+      <div className="flex flex-wrap gap-2">
+        {left.map((f) => <Button key={f} kind={f === field ? 'primary' : 'ghost'} onClick={() => pick(f)}>{SHARED_LABEL[f]}</Button>)}
+      </div>
+      <input className="input" value={value} onChange={(e) => { setValue(e.target.value); setSure(false) }} />
+      <p className={`text-xs ${bytes > MAX_DISCLOSURE_BYTES ? 'text-[var(--critical)]' : 'muted'}`}>
+        {bytes > MAX_DISCLOSURE_BYTES ? 'Too long to share after submitting; shorten it (about 80 characters at most).' : 'Shown on the public dashboard and this page. Your private copy stays as it is.'}
+        {field === 'country' ? ' Think twice: your country can put you at risk under some governments or sanctions rules.' : ''}
+      </p>
+      <label className="flex items-center gap-2 text-sm text-[var(--warning)]">
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+        I understand this is public forever and can't be made private again.
+      </label>
+      <div className="flex gap-2">
+        <Button busy={w.isPending} disabled={!sure || !disclosureFits(field, value)} onClick={send}>Make it public</Button>
+        <Button kind="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+      <ErrorText error={err} />
+    </div>
   )
 }
 
@@ -159,17 +211,62 @@ function MessagePanel({ id }: { id: number }) {
   )
 }
 
-function SubmitMilestone({ id, index, status, accepted }: { id: number; index: number; status: string; accepted: boolean }) {
+function SubmitMilestone({ id, index, status, accepted, round }: { id: number; index: number; status: string; accepted: boolean; round: number }) {
+  const acct = useAccount()!
+  const { kp, ready } = useMyKey()
   const w = useWrite()
-  const [text, setText] = useState('')
+  const qc = useQueryClient()
+  const [note, setNote] = useState('')
+  const [linksText, setLinksText] = useState('')
+  const [evidence, setEvidence] = useState('')
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<unknown>(null)
   if (!accepted || (status !== 'Pending' && status !== 'ChangesRequested')) return null
-  return open ? (
-    <div className="flex gap-2">
-      <input className="input text-sm" placeholder="Link to the deliverable or a short description" value={text} onChange={(e) => setText(e.target.value)} />
-      <Button busy={w.isPending} disabled={!text} onClick={() => w.mutateAsync({ fn: 'submitMilestone', args: [id, index, text] }).then(() => setOpen(false)).catch(() => {})}>Submit</Button>
-      <ErrorText error={w.error} />
+  const links = parseLinks(linksText)
+  const sub = { note, links }
+  const bytes = submissionBytes(sub)
+  const bad = badLinks(links)
+  const send = async () => {
+    setErr(null); setBusy(true)
+    try {
+      if (evidence.trim()) {
+        const p = await fetchPanelKeys()
+        const cid = await uploadSealed({ type: 'evidence', milestone: index, round: round + 1, text: evidence.trim() } satisfies EvidenceDoc, { ...p.keys, [acct.h160]: pubKeyHex(kp!) })
+        await w.mutateAsync({ fn: 'messagePanel', args: [id, cid] })
+      }
+      await w.mutateAsync({ fn: 'submitMilestone', args: [id, index, encodeSubmission(sub)] })
+      setOpen(false); setNote(''); setLinksText(''); setEvidence('')
+      await qc.invalidateQueries()
+    } catch (e) { setErr(e) } finally { setBusy(false) }
+  }
+  if (!open) return <Button kind="ghost" onClick={() => setOpen(true)}>{status === 'ChangesRequested' ? 'Resubmit milestone' : 'Submit this milestone'}</Button>
+  return (
+    <div className="space-y-3 rounded-xl bg-[var(--surface-2)] p-4">
+      <label className="block text-sm">
+        <span className="font-medium">What you delivered</span> <span className="muted">(public)</span>
+        <textarea className="input mt-1 min-h-20" placeholder="What is done, how the panel can check it, and anything left open" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <label className="block text-sm">
+        <span className="font-medium">Links</span> <span className="muted">(public; one per line: release, repository, report, demo)</span>
+        <textarea className="input mt-1 min-h-16 font-mono text-xs" placeholder="https://…" value={linksText} onChange={(e) => setLinksText(e.target.value)} />
+      </label>
+      <p className={`text-xs ${bytes > MAX_SUBMISSION_BYTES || bad.length ? 'text-[var(--critical)]' : 'muted'}`}>
+        {bad.length ? `Links must start with https:// (check ${bad[0]}). ` : ''}
+        {bytes > MAX_SUBMISSION_BYTES ? `Too long: ${bytes}/${MAX_SUBMISSION_BYTES} bytes. Shorten the note, or put details in the private evidence or a linked document.`
+          : `${bytes}/${MAX_SUBMISSION_BYTES} bytes. Stored openly on chain so anyone can check what was delivered.`}
+      </p>
+      <label className="block text-sm">
+        <span className="font-medium">Private evidence for the panel</span> <span className="muted">(optional; encrypted to you and the panel)</span>
+        <textarea className="input mt-1 min-h-16" placeholder="Access to unreleased code, test credentials for a demo, draft audit results…" value={evidence} onChange={(e) => setEvidence(e.target.value)} maxLength={4000} disabled={!ready} />
+        {!ready && <span className="text-xs muted">Set up your encryption key above to add private evidence.</span>}
+      </label>
+      <div className="flex gap-2">
+        <Button busy={busy} disabled={!submissionFits(sub)} onClick={send}>{evidence.trim() ? 'Submit (2 signatures)' : 'Submit'}</Button>
+        <Button kind="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+      <ErrorText error={err} />
     </div>
-  ) : <Button kind="ghost" onClick={() => setOpen(true)}>{status === 'ChangesRequested' ? 'Resubmit milestone' : 'Submit this milestone'}</Button>
+  )
 }
 

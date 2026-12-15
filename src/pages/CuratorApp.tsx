@@ -77,7 +77,7 @@ export default function CuratorApp() {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {(a.stage === 'Applied' || a.stage === 'UnderReview') && <QuestionDesk id={id} applicant={a.applicant} canPropose={free} />}
-          <Card><h2 className="mb-3 font-semibold">Q&amp;A with the applicant</h2><Thread messages={msgs} /></Card>
+          <Card><h2 className="mb-3 font-semibold">Messages with the applicant</h2><Thread messages={msgs} /></Card>
           <Card>
             <h2 className="mb-3 font-semibold">Milestones</h2>
             <MilestoneList milestones={ms} actions={role.curator && a.stage === 'Accepted' ? (m, i) => (

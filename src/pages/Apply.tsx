@@ -13,6 +13,7 @@ import { fetchPanelKeys } from '../lib/panel'
 import { seal, pubKeyHex } from '../lib/crypto'
 import { KeySetup, useMyKey } from '../components/KeySetup'
 import { Button, Card, ErrorText } from '../components/ui'
+import { SHARED_LABEL, type SharedField } from '../lib/disclose'
 
 interface MsDraft { title: string; due: string; amount: string }
 const CATEGORIES = ['privacy', 'cryptography', 'identity', 'infrastructure', 'research', 'tooling', 'other']
@@ -25,11 +26,14 @@ export default function Apply() {
   const nav = useNavigate()
   const [f, setF] = useState({ title: '', category: 'privacy', summary: '', problem: '', approach: '', team: '', links: '', name: '', contact: '', privateTeam: '', privateNotes: '', payout: '', country: '' })
   const [ms, setMs] = useState<MsDraft[]>([{ title: '', due: '', amount: '' }])
+  const [pub, setPub] = useState<Record<SharedField, boolean>>({ name: false, country: false, team: false })
+  const sharedValues: Record<SharedField, string> = { name: f.name.trim(), country: f.country.trim(), team: f.privateTeam.trim() }
+  const shared = Object.fromEntries((Object.keys(pub) as SharedField[]).filter((k) => pub[k] && sharedValues[k]).map((k) => [k, sharedValues[k]]))
   const [err, setErr] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const total = ms.reduce((t, m) => t + (Number(m.amount) || 0), 0)
-  const body = JSON.stringify({ problem: f.problem, approach: f.approach, team: f.team, links: f.links.split(/\s+/).filter(Boolean), payoutAddress: f.payout.trim() || undefined })
+  const body = JSON.stringify({ problem: f.problem, approach: f.approach, team: f.team, links: f.links.split(/\s+/).filter(Boolean), payoutAddress: f.payout.trim() || undefined, shared: Object.keys(shared).length ? shared : undefined })
   const payoutOk = (() => { try { ss58ToBytes(f.payout.trim()); return true } catch { return false } })()
   const valid = f.title && f.summary && f.name && f.contact && f.country.trim() && payoutOk && ms.every((m) => m.title && m.due && Number(m.amount) > 0) && body.length <= 8000
 
@@ -61,7 +65,7 @@ export default function Apply() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
         <h1 className="text-2xl font-semibold">Apply for the bounty</h1>
-        <p className="mt-1 text-sm muted">The proposal and milestones are public. Your name, contact, country and private team details are encrypted so only the curators (and you) can read them.</p>
+        <p className="mt-1 text-sm muted">The proposal and milestones are public. Your name, contact, country and private team details are encrypted so only the curators (and you) can read them, unless you choose to share some of them publicly.</p>
       </div>
       <KeySetup reason="You need a key to receive the curators' questions and read your own private details." />
 
@@ -101,10 +105,14 @@ export default function Apply() {
 
       <Card className="space-y-4">
         <h2 className="font-semibold">🔒 Private to the curators</h2>
-        <Field label="Your name"><input className="input" value={f.name} onChange={set('name')} /></Field>
+        <p className="-mt-2 text-sm muted">Curators and observers always see these. You can also share your name, country or team publicly: shared details show on the public dashboard and are <b>public forever</b>. They can't be made private again.</p>
+        <Field label="Your name (or a handle)"><input className="input" value={f.name} onChange={set('name')} /></Field>
+        <ShareToggle field="name" on={pub.name} set={(v) => setPub({ ...pub, name: v })} />
         <Field label="Contact (email, Matrix, Signal…)"><input className="input" value={f.contact} onChange={set('contact')} /></Field>
         <Field label="Country of residence"><input className="input" value={f.country} onChange={set('country')} autoComplete="country-name" /></Field>
+        <ShareToggle field="country" on={pub.country} set={(v) => setPub({ ...pub, country: v })} warn="Think twice: your country can put you at risk under some governments or sanctions rules." />
         <Field label="Team members"><textarea className="input" value={f.privateTeam} onChange={set('privateTeam')} /></Field>
+        <ShareToggle field="team" on={pub.team} set={(v) => setPub({ ...pub, team: v })} />
         <Field label="Anything else the curators should know"><textarea className="input" value={f.privateNotes} onChange={set('privateNotes')} /></Field>
       </Card>
 
@@ -113,6 +121,18 @@ export default function Apply() {
         {!ready && <span className="text-sm muted">Set up your key first.</span>}
       </div>
       <ErrorText error={err} />
+    </div>
+  )
+}
+
+function ShareToggle({ field, on, set, warn }: { field: SharedField; on: boolean; set: (v: boolean) => void; warn?: string }) {
+  return (
+    <div className="-mt-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+        Show my {SHARED_LABEL[field].toLowerCase()} publicly
+      </label>
+      {on && <p className="mt-1 text-xs text-[var(--warning)]">Public forever: anyone can see it, and it can't be made private again.{warn ? ` ${warn}` : ''}</p>}
     </div>
   )
 }

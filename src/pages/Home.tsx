@@ -14,13 +14,15 @@ import { Card, ErrorText, StatusChip } from '../components/ui'
 import { short } from '../lib/bounty'
 
 type Filter = 'all' | 'kusama' | 'polkadot' | 'panel'
+/** Proposed bounties aren't approved by governance yet, so they aren't listed. */
+const shown = (b: ChainBounty) => b.status !== 'Proposed'
 const keyOf = (b: { network: string; pallet: string; id?: number; bountyId?: number }) => `${b.network}/${b.pallet}/${b.id ?? b.bountyId}`
 const usd = (n: number | null) => (n == null ? '' : `≈ $${Math.round(n).toLocaleString('en-US')}`)
 
 export default function Home() {
   const reg = useRegistry()
   const all = useAllBounties()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>('panel')
   const panels = useMemo(() => {
     const m = new Map<string, RegistryEntry[]>()
     for (const e of reg.data ?? []) if (!e.delisted) m.set(keyOf(e), [...(m.get(keyOf(e)) ?? []), e])
@@ -47,12 +49,12 @@ export default function Home() {
   const hasOfficial = (b: ChainBounty) => !!endorsed.get(keyOf(b))?.entry
   const hidden = keys.reduce((n, k) => n + (panels.get(k)!.length - (endorsed.get(k)?.entry ? 1 : 0)), 0)
   const list = useMemo(() => {
-    const l = [...(all.data?.list ?? [])]
+    const l = (all.data?.list ?? []).filter(shown)
     l.sort((a, b) => Number(hasOfficial(b)) - Number(hasOfficial(a)) || (b.usd ?? 0) - (a.usd ?? 0))
     return l.filter((b) => filter === 'all' || (filter === 'panel' ? hasOfficial(b) : b.network === filter))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all.data, endorsed, filter])
-  const count = (f: Filter) => (all.data?.list ?? []).filter((b) => f === 'all' || (f === 'panel' ? hasOfficial(b) : b.network === f)).length
+  const count = (f: Filter) => (all.data?.list ?? []).filter(shown).filter((b) => f === 'all' || (f === 'panel' ? hasOfficial(b) : b.network === f)).length
 
   return (
     <div className="space-y-6">
@@ -64,10 +66,10 @@ export default function Home() {
         </p>
       </section>
       <div className="flex flex-wrap gap-2">
-        {(['all', 'kusama', 'polkadot', 'panel'] as Filter[]).map((f) => (
+        {(['panel', 'all', 'kusama', 'polkadot'] as Filter[]).map((f) => (
           <button key={f} onClick={() => setFilter(f)}
             className={`rounded-full px-3 py-1 text-sm ${filter === f ? 'bg-[var(--accent)] text-white' : 'border border-[var(--line)] muted'}`}>
-            {{ all: 'All', kusama: 'Kusama', polkadot: 'Polkadot', panel: 'With an official panel' }[f]} {all.data ? `(${count(f)})` : ''}
+            {{ all: 'All bounties', kusama: 'Kusama', polkadot: 'Polkadot', panel: 'Official panels' }[f]} {all.data ? `(${count(f)})` : ''}
           </button>
         ))}
       </div>
@@ -81,6 +83,12 @@ export default function Home() {
             : <BountyCard key={keyOf(b)} b={b} checking={!!x?.loading} checkError={x?.error} />
         })}
       </div>
+      {all.data && !list.length && filter === 'panel' && (
+        <p className="muted">
+          {checks.some((q) => q.isLoading) ? 'Checking which bounties have an official panel…' : 'No bounty has an official panel yet.'}{' '}
+          <button className="text-[var(--accent)] hover:underline" onClick={() => setFilter('all')}>See all bounties</button>
+        </p>
+      )}
       {hidden > 0 && (
         <p className="text-xs muted">
           {hidden} panel{hidden === 1 ? '' : 's'} on the registry {hidden === 1 ? "isn't" : "aren't"} named by {hidden === 1 ? 'its' : 'their'} bounty's

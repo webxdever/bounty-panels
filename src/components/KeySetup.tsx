@@ -28,8 +28,10 @@ interface KeyState {
   keyErr: string | null
   /** Changes when history grants for me arrive, so readers re-decrypt. */
   grants: number
+  /** Inside a host: keep a key backup in the host's storage for this account and use it from now on. */
+  restoreHost: (seed: string) => Promise<void>
 }
-const Ctx = createContext<KeyState>({ kp: null, ready: false, onChain: undefined, refresh: () => {}, source: 'local', keyErr: null, grants: 0 })
+const Ctx = createContext<KeyState>({ kp: null, ready: false, onChain: undefined, refresh: () => {}, source: 'local', keyErr: null, grants: 0, restoreHost: async () => {} })
 export const useMyKey = () => useContext(Ctx)
 
 export function KeyProvider({ children }: { children: ReactNode }) {
@@ -72,13 +74,24 @@ export function KeyProvider({ children }: { children: ReactNode }) {
   })
   const chainKey = onChain.data
   const ready = !!kp && !!chainKey && chainKey.toLowerCase() === pubKeyHex(kp).toLowerCase()
-  return <Ctx.Provider value={{ kp, ready, onChain: chainKey, source, keyErr, grants: g.data ?? 0, refresh: () => { setTick((t) => t + 1); void onChain.refetch() } }}>{children}</Ctx.Provider>
+  const restoreHost = async (seed: string) => {
+    if (!acct) return
+    importSeed(acct.h160, seed) // validates the format
+    const clean = (seed.trim().startsWith('0x') ? seed.trim() : `0x${seed.trim()}`).toLowerCase()
+    const store = await getHostLocalStorage()
+    if (!store) throw new Error("This app's storage isn't available here.")
+    const slot = `cvf:enc-seed:${acct.h160.toLowerCase()}`
+    await store.writeString(slot, clean)
+    if ((await store.readString(slot)) !== clean) throw new Error("The app didn't keep the key; try again.")
+    setSource('stored'); setTick((t) => t + 1)
+  }
+  return <Ctx.Provider value={{ kp, ready, onChain: chainKey, source, keyErr, grants: g.data ?? 0, restoreHost, refresh: () => { setTick((t) => t + 1); void onChain.refetch() } }}>{children}</Ctx.Provider>
 }
 
 /** A card that walks someone through creating / registering / restoring their key. */
 export function KeySetup({ reason }: { reason: string }) {
   const acct = useAccount()
-  const { kp, ready, onChain, refresh, source, keyErr } = useMyKey()
+  const { kp, ready, onChain, refresh, source, keyErr, restoreHost } = useMyKey()
   const w = useWrite()
   const [backup, setBackup] = useState('')
   const [showBackup, setShowBackup] = useState(false)
@@ -92,11 +105,11 @@ export function KeySetup({ reason }: { reason: string }) {
     try { await w.mutateAsync({ fn: 'registerEncKey', args: [pubKeyHex(k)] }); refresh() } catch (e) { setErr(e) }
   }
 
-  // Inside the Polkadot App the key comes from the wallet: nothing to create, back up or restore.
+  // Inside a host (the Polkadot App, or a browser via dot.li) the key comes from the wallet, or else is kept in the host's storage.
   if (insideHost) {
     if (ready) return (
       <div className="flex flex-wrap items-center gap-3 text-xs muted">
-        <span>🔑 Encryption key active. {source === 'stored' ? 'It is kept in the Polkadot App on this device.' : 'It comes from your wallet, so it is the same on every device and survives reloads.'}</span>
+        <span>🔑 Encryption key active. {source === 'stored' ? 'It is stored only where you opened this app (the Polkadot App on this phone, or this browser), not in your wallet. Save the backup to use the panel anywhere else.' : 'It comes from your wallet, so it is the same on every device and survives reloads.'}</span>
         {source === 'stored' && <button className="underline" onClick={() => setShowBackup((s) => !s)}>{showBackup ? 'Hide backup' : 'Show key backup'}</button>}
         {source === 'stored' && showBackup && <code className="break-all rounded bg-[var(--surface-2)] px-2 py-1">{exportSeed(acct.h160)}</code>}
       </div>
@@ -115,7 +128,7 @@ export function KeySetup({ reason }: { reason: string }) {
       return (
         <Card className="border-[var(--warning)]">
           <h3 className="font-semibold">Publish your encryption key</h3>
-          <p className="mt-1 text-sm muted">{reason} {source === 'stored' ? 'Your key is kept in the Polkadot App on this device.' : 'Your key comes from your wallet, so there is nothing to back up.'} Publishing puts its public half on chain so others can encrypt to you.</p>
+          <p className="mt-1 text-sm muted">{reason} {source === 'stored' ? 'Your key is stored only where you opened this app (the Polkadot App on this phone, or this browser); save the backup afterwards.' : 'Your key comes from your wallet, so there is nothing to back up.'} Publishing puts its public half on chain so others can encrypt to you.</p>
           <Button className="mt-4" busy={w.isPending} onClick={() => register(kp)}>Publish my public key</Button>
           <ErrorText error={err} />
         </Card>
@@ -123,20 +136,36 @@ export function KeySetup({ reason }: { reason: string }) {
     }
     return (
       <Card className="border-[var(--warning)]">
-        <h3 className="font-semibold">Switch to your wallet key</h3>
+        <h3 className="font-semibold">Use your encryption key here</h3>
         <p className="mt-1 text-sm muted">
-          The key registered for your account is an older one that was kept in page storage, which the Polkadot App clears on
-          reload. Your key now comes from your wallet and stays the same everywhere. Switch once to keep using the panel.
+          Your account's registered key was set up somewhere else (another browser, phone or earlier version of the app), so
+          it isn't here. Open the app where it works, choose <b>Show key backup</b>, and paste the backup below. It is then kept
+          here too.
         </p>
-        <p className="mt-2 text-sm text-[var(--warning)]">
-          Items encrypted to the old key (applicant details, Q&amp;A, notes, tallies of votes opened before the switch) stay
-          unreadable to you, and you can't reveal votes on ballots that are already open.
-        </p>
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-          I understand older encrypted items stay unreadable to me
-        </label>
-        <Button className="mt-3" disabled={!ack} busy={w.isPending} onClick={() => register(kp)}>Switch to my wallet key</Button>
+        <div className="mt-4 flex gap-2">
+          <input className="input font-mono text-xs" placeholder="Paste your key backup (0x… 64 hex characters)" value={backup} onChange={(e) => setBackup(e.target.value)} />
+          <Button disabled={!backup.trim()} onClick={async () => {
+            setErr(null)
+            try {
+              const k = importSeed(acct.h160, backup)
+              if (pubKeyHex(k).toLowerCase() !== onChain!.toLowerCase()) throw new Error("That backup isn't the key registered for your account.")
+              await restoreHost(backup); setBackup(''); refresh()
+            } catch (e) { setErr(e) }
+          }}>Restore</Button>
+        </div>
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer muted">No backup? Replace the key instead</summary>
+          <p className="mt-2 text-[var(--warning)]">
+            Items encrypted to the old key (applicant details, Q&amp;A, notes, tallies of votes opened before the switch) stay
+            unreadable to you, and you can't reveal votes on ballots that are already open. A curator can re-share past records
+            with you afterwards.
+          </p>
+          <label className="mt-3 flex items-center gap-2">
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+            I understand older encrypted items stay unreadable to me
+          </label>
+          <Button className="mt-3" kind="ghost" disabled={!ack} busy={w.isPending} onClick={() => register(kp)}>Replace my key with this one</Button>
+        </details>
         <ErrorText error={err} />
       </Card>
     )

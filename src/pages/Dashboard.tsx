@@ -1,5 +1,8 @@
 // Public dashboard: no login. Shows every application (no applicant names), its stage, and milestones.
 import { useMemo, useState } from 'react'
+import { sharedOf } from '../lib/disclose'
+import { parseBody } from '../components/appParts'
+import { useApplication, useMessages } from '../lib/bounty'
 import { Link } from '../components/links'
 import { ACTIVE, bountyLabel } from '../config'
 import { useApplications, useAllMilestones, fmtUsd, fmtDate, STAGE_LABEL, type StageName } from '../lib/bounty'
@@ -97,6 +100,7 @@ export default function Dashboard() {
                 </div>
               </div>
               <p className="mt-2 line-clamp-2 text-sm muted">{a.summary}</p>
+              <SharedBy id={a.id} />
               <div className="mt-3"><Stepper stage={a.stage} /></div>
               <div className="mt-1 text-xs muted">Now: {STAGE_LABEL[a.stage]}</div>
             </Link>
@@ -106,4 +110,14 @@ export default function Dashboard() {
       </section>
     </div>
   )
+}
+
+/** "by Ada · Portugal", only when the applicant chose to share those details publicly. */
+function SharedBy({ id }: { id: number }) {
+  const app = useApplication(id).data
+  const msgs = useMessages(id).data ?? []
+  if (!app) return null
+  const items = sharedOf(parseBody(app.body).shared, msgs).filter((x) => x.field !== 'team')
+  if (!items.length) return null
+  return <p className="mt-1 truncate text-xs muted">by {items.map((x) => x.value).join(' · ')} <span title="Shared publicly by the applicant">(shared by the applicant)</span></p>
 }

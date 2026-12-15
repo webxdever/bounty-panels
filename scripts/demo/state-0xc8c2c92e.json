@@ -12,7 +12,15 @@
     "withdraw",
     "milestones",
     "notes",
-    "qa"
+    "qa",
+    "rotation",
+    "notices",
+    "governance-replaces",
+    "poll",
+    "applicant-message",
+    "you-join",
+    "open-ballots",
+    "applicant-shares"
   ],
   "apps": {
     "zkvote": 1,

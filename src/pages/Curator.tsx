@@ -1,5 +1,6 @@
 // Curator workspace: what needs me, open ballots, the pipeline board, milestone alerts.
 import { useMemo, useState, type DragEvent } from 'react'
+import { isDisclosure } from '../lib/disclose'
 import { Link } from '../components/links'
 import { useQueries } from '@tanstack/react-query'
 import { useAccount } from '../lib/signer'
@@ -79,7 +80,7 @@ export default function Curator() {
     if (role.panel) live.forEach((a, i) => {
       const t = threads[i]?.data
       const last = t?.msgs.at(-1)
-      if (!t || !last || last.fromPanel || now - last.at > 14 * 86400) return
+      if (!t || !last || last.fromPanel || isDisclosure(last) || now - last.at > 14 * 86400) return
       if (t.hist.some((h) => h.action === 'Answered' && h.at === last.at)) return
       out.push({ key: `w${a.id}`, status: 'warning', text: `#${a.id} ${a.title}: the applicant sent the panel a message`, to: `/curator/app/${a.id}`, when: last.at })
     })
